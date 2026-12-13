@@ -13,14 +13,16 @@ namespace {
 using namespace ff;
 
 constexpr const char* kUsage = R"(Usage:
-  flatfield build [options] -o FLAT.tif SKY_IMAGE_OR_DIR...
+  flatfield build [options] [-o FLAT.tif] SKY_IMAGE_OR_DIR...
   flatfield apply [options] -f FLAT.tif -o OUTPUT_DIR IMAGE_OR_DIR...
 
 Corrects shutter-slit banding in RGB TIFFs (8 or 16 bit per channel). Run on
 linear data, or pass the same --gamma to both steps.
 
 build: estimate the flat field from images of (nearly) featureless sky
-  -o, --output FILE       32-bit float flat field TIFF to write (required)
+  -o, --output FILE       32-bit float flat field TIFF to write (default:
+                          flat_STAT_PROFILE.tif, e.g. flat_median_rows.tif);
+                          an 8-bit preview FILE_preview.png is always written
       --stat median|mean  how to combine the sky images (default: median)
       --profile none|rows|cols|both
                           reduce the flat field to one gain per row (horizontal
@@ -30,7 +32,6 @@ build: estimate the flat field from images of (nearly) featureless sky
       --highpass SIGMA    drop structure larger than SIGMA pixels (vignetting,
                           sky gradient) and keep only the fine pattern
       --gamma G           encoding gamma of the input (default: 1 = linear)
-      --preview FILE      also write an 8-bit preview (mid grey = no change)
 
 apply: divide images by the flat field
   -f, --flat FILE         flat field written by 'build' (required)
@@ -76,7 +77,6 @@ struct CommandLine {
     std::vector<std::string> positional;
     std::string output;
     std::string flat;
-    std::string preview;
     std::string suffix;
     std::string compression = "lzw";
     BuildOptions build;
@@ -122,8 +122,6 @@ CommandLine parse(int argc, char** argv, bool is_build)
                 arg, value(), {{"none", Profile::None}, {"rows", Profile::Rows}, {"cols", Profile::Cols}, {"both", Profile::Both}});
         } else if (is_build && arg == "--highpass") {
             cmd.build.highpass_sigma = parse_number(arg, value(), 0.0);
-        } else if (is_build && arg == "--preview") {
-            cmd.preview = value();
         } else if (!is_build && (arg == "-f" || arg == "--flat")) {
             cmd.flat = value();
         } else if (!is_build && (arg == "-o" || arg == "--output-dir")) {
@@ -141,10 +139,21 @@ CommandLine parse(int argc, char** argv, bool is_build)
     return cmd;
 }
 
+std::string default_flat_name(const BuildOptions& options)
+{
+    const char* stat = options.statistic == Statistic::Mean ? "mean" : "median";
+    const char* profile = "none";
+    switch (options.profile) {
+    case Profile::Rows: profile = "rows"; break;
+    case Profile::Cols: profile = "cols"; break;
+    case Profile::Both: profile = "both"; break;
+    case Profile::None: break;
+    }
+    return std::string("flat_") + stat + "_" + profile + ".tif";
+}
+
 int run_build(const CommandLine& cmd)
 {
-    if (cmd.output.empty())
-        throw UsageError("missing -o/--output");
     if (cmd.positional.empty())
         throw UsageError("no sky images given");
 
@@ -158,14 +167,14 @@ int run_build(const CommandLine& cmd)
 
     std::cout << "Building flat field from " << sky.size() << " image(s)...\n";
     const vips::VImage flat = build_flat(sky, cmd.build);
-    save_flat(flat, cmd.output);
-    std::cout << "Wrote " << cmd.output << " (" << flat.width() << "x" << flat.height() << ", gain range "
+    const std::string output = cmd.output.empty() ? default_flat_name(cmd.build) : cmd.output;
+    save_flat(flat, output);
+    std::cout << "Wrote " << output << " (" << flat.width() << "x" << flat.height() << ", gain range "
               << flat.min() << " .. " << flat.max() << ")\n";
 
-    if (!cmd.preview.empty()) {
-        preview_flat(flat).write_to_file(cmd.preview.c_str());
-        std::cout << "Wrote preview " << cmd.preview << "\n";
-    }
+    const std::string preview = fs::path(output).replace_extension().string() + "_preview.png";
+    preview_flat(flat).write_to_file(preview.c_str());
+    std::cout << "Wrote preview " << preview << "\n";
     return 0;
 }
 

@@ -20,7 +20,7 @@ Requires CMake >= 3.16, a C++17 compiler and libvips 8.x with its C++ bindings
 
 ## Usage
 
-    flatfield build -o flat_1000.tif --preview flat_preview.png sky/*.tif
+    flatfield build -o flat_1000.tif sky/*.tif
     flatfield apply -f flat_1000.tif -o corrected/ pano_frames/
 
 `build` and `apply` accept files and directories (all `*.tif`/`*.tiff` inside;
@@ -34,12 +34,11 @@ run continues; the exit status is then 1.
 
 | Option | Meaning |
 | --- | --- |
-| `-o FILE` | 32-bit float flat field TIFF (required) |
+| `-o FILE` | 32-bit float flat field TIFF (default `flat_<stat>_<profile>.tif`, e.g. `flat_median_rows.tif`). An 8-bit preview `<FILE>_preview.png` (mid grey means "no correction") is always written next to it |
 | `--stat median\|mean` | how sky images are combined (default `median`, which rejects clouds and birds; use at least ~9 frames pointing at different parts of the sky) |
 | `--profile rows\|cols\|both` | reduce the flat field to one gain per row (horizontal stripes), per column (vertical stripes), or both (row gain × column gain). Much less noise, since a stripe pattern is one-dimensional |
 | `--highpass SIGMA` | remove structure larger than SIGMA pixels (vignetting, sky gradient), keeping only the fine pattern. Use this when the sky frames are not uniform, or to leave vignetting to the stitcher |
 | `--gamma G` | encoding gamma of the input (default 1 = linear) |
-| `--preview FILE` | 8-bit preview of the flat field; mid grey means "no correction" |
 
 Each sky image is first divided by its own per-channel mean, so frames of
 different brightness contribute equally, and the flat field is normalised to a
