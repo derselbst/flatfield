@@ -151,6 +151,9 @@ int main()
         profile.profile = Profile::Rows;
         profile.highpass_sigma = 20.0;
         run_case(dir / "profile8", false, profile, false);
+
+        profile.profile = Profile::Both;
+        run_case(dir / "both8", false, profile, false);
     } catch (const std::exception& e) {
         std::cerr << "exception: " << e.what() << "\n";
         ++failures;

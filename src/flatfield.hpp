@@ -13,8 +13,9 @@ namespace fs = std::filesystem;
 enum class Statistic { Median, Mean };
 
 // Which axis the correction depends on. Rows: one gain per image row (horizontal
-// stripes), Cols: one gain per column (vertical stripes).
-enum class Profile { None, Rows, Cols };
+// stripes), Cols: one gain per column (vertical stripes), Both: the product of
+// the two.
+enum class Profile { None, Rows, Cols, Both };
 
 struct BuildOptions {
     Statistic statistic = Statistic::Median;

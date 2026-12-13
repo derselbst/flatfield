@@ -36,7 +36,7 @@ run continues; the exit status is then 1.
 | --- | --- |
 | `-o FILE` | 32-bit float flat field TIFF (required) |
 | `--stat median\|mean` | how sky images are combined (default `median`, which rejects clouds and birds; use at least ~9 frames pointing at different parts of the sky) |
-| `--profile rows\|cols` | reduce the flat field to one gain per row (horizontal stripes) or column (vertical stripes). Much less noise, since a stripe pattern is one-dimensional |
+| `--profile rows\|cols\|both` | reduce the flat field to one gain per row (horizontal stripes), per column (vertical stripes), or both (row gain × column gain). Much less noise, since a stripe pattern is one-dimensional |
 | `--highpass SIGMA` | remove structure larger than SIGMA pixels (vignetting, sky gradient), keeping only the fine pattern. Use this when the sky frames are not uniform, or to leave vignetting to the stitcher |
 | `--gamma G` | encoding gamma of the input (default 1 = linear) |
 | `--preview FILE` | 8-bit preview of the flat field; mid grey means "no correction" |

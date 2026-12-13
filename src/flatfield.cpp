@@ -196,11 +196,17 @@ VImage build_flat(const std::vector<fs::path>& sky_images, const BuildOptions& o
         if (options.highpass_sigma > 0.0)
             flat = (flat / lowpass(flat, options.highpass_sigma)).copy_memory();
     } else {
-        const bool rows = options.profile == Profile::Rows;
-        VImage profile = (rows ? combined.shrinkh(width) : combined.shrinkv(height)).copy_memory();
-        if (options.highpass_sigma > 0.0)
-            profile = (profile / gaussian(profile, options.highpass_sigma)).copy_memory();
-        flat = rows ? profile.replicate(width, 1) : profile.replicate(1, height);
+        auto stripes = [&](bool rows) {
+            VImage profile = (rows ? combined.shrinkh(width) : combined.shrinkv(height)).copy_memory();
+            if (options.highpass_sigma > 0.0)
+                profile = (profile / gaussian(profile, options.highpass_sigma)).copy_memory();
+            return rows ? profile.replicate(width, 1) : profile.replicate(1, height);
+        };
+        // Each profile has mean ~1, so their product is a separable row x column model.
+        if (options.profile == Profile::Both)
+            flat = (stripes(true) * stripes(false)).copy_memory();
+        else
+            flat = stripes(options.profile == Profile::Rows);
     }
 
     flat = flat / band_means(flat);

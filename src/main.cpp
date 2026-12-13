@@ -22,10 +22,11 @@ linear data, or pass the same --gamma to both steps.
 build: estimate the flat field from images of (nearly) featureless sky
   -o, --output FILE       32-bit float flat field TIFF to write (required)
       --stat median|mean  how to combine the sky images (default: median)
-      --profile none|rows|cols
+      --profile none|rows|cols|both
                           reduce the flat field to one gain per row (horizontal
-                          stripes) or per column (vertical stripes); averages
-                          out noise and scene content (default: none)
+                          stripes), per column (vertical stripes) or both
+                          (row gain x column gain); averages out noise and
+                          scene content (default: none)
       --highpass SIGMA    drop structure larger than SIGMA pixels (vignetting,
                           sky gradient) and keep only the fine pattern
       --gamma G           encoding gamma of the input (default: 1 = linear)
@@ -118,7 +119,7 @@ CommandLine parse(int argc, char** argv, bool is_build)
             cmd.build.statistic = parse_choice<Statistic>(arg, value(), {{"median", Statistic::Median}, {"mean", Statistic::Mean}});
         } else if (is_build && arg == "--profile") {
             cmd.build.profile = parse_choice<Profile>(
-                arg, value(), {{"none", Profile::None}, {"rows", Profile::Rows}, {"cols", Profile::Cols}});
+                arg, value(), {{"none", Profile::None}, {"rows", Profile::Rows}, {"cols", Profile::Cols}, {"both", Profile::Both}});
         } else if (is_build && arg == "--highpass") {
             cmd.build.highpass_sigma = parse_number(arg, value(), 0.0);
         } else if (is_build && arg == "--preview") {
