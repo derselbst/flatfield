@@ -86,6 +86,34 @@ VImage gaussian(const VImage& image, double sigma)
     return image.gaussblur(sigma, VImage::option()->set("precision", "float")->set("min_ampl", 0.05));
 }
 
+// profile / its Gaussian blur. The profile is extended past both ends by point
+// reflection (2*edge - mirror), which keeps linear trends intact; plain edge
+// extension would bias the blur there and leave a ramp in the first/last ~sigma lines.
+VImage highpass_profile(const VImage& profile, double sigma, bool rows)
+{
+    const int n = rows ? profile.height() : profile.width();
+    const int pad = std::min(n - 1, static_cast<int>(std::ceil(4.0 * sigma)));
+    if (pad < 1)
+        return profile / gaussian(profile, sigma);
+
+    // Pixels [start, start + count) along the profile axis.
+    auto slice = [&](int start, int count) {
+        return rows ? profile.crop(0, start, 1, count) : profile.crop(start, 0, count, 1);
+    };
+    auto reflect = [&](int edge, int start) {
+        const VImage mirrored = slice(start, pad).flip(rows ? VIPS_DIRECTION_VERTICAL : VIPS_DIRECTION_HORIZONTAL);
+        const VImage anchor = slice(edge, 1);
+        return (rows ? anchor.replicate(1, pad) : anchor.replicate(pad, 1)) * 2.0 - mirrored;
+    };
+    const VImage before = reflect(0, 1);
+    const VImage after = reflect(n - 1, n - 1 - pad);
+
+    const VipsDirection axis = rows ? VIPS_DIRECTION_VERTICAL : VIPS_DIRECTION_HORIZONTAL;
+    const VImage extended = before.join(profile, axis).join(after, axis);
+    const VImage blurred = gaussian(extended, sigma);
+    return profile / (rows ? blurred.crop(0, pad, 1, n) : blurred.crop(pad, 0, n, 1));
+}
+
 VImage fit_to(VImage image, int width, int height)
 {
     if (image.width() > width || image.height() > height)
@@ -207,7 +235,7 @@ VImage build_flat(const std::vector<fs::path>& sky_images, const BuildOptions& o
         auto stripes = [&](bool rows) {
             VImage profile = (rows ? combined.shrinkh(width) : combined.shrinkv(height)).copy_memory();
             if (options.highpass_sigma > 0.0)
-                profile = (profile / gaussian(profile, options.highpass_sigma)).copy_memory();
+                profile = highpass_profile(profile, options.highpass_sigma, rows).copy_memory();
             return rows ? profile.replicate(width, 1) : profile.replicate(1, height);
         };
         // Each profile has mean ~1, so their product is a separable row x column model.
