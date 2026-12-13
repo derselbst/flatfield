@@ -159,7 +159,7 @@ VImage open_image(const fs::path& path)
     return VImage::new_from_file(path.string().c_str(), VImage::option()->set("access", "sequential"));
 }
 
-VImage build_flat(const std::vector<fs::path>& sky_images, const BuildOptions& options)
+VImage build_flat(const std::vector<fs::path>& sky_images, const BuildOptions& options, FlatParts* parts)
 {
     if (sky_images.empty())
         throw std::runtime_error("no sky images given");
@@ -190,12 +190,20 @@ VImage build_flat(const std::vector<fs::path>& sky_images, const BuildOptions& o
     else
         combined = median_of(normalized);
 
+    auto finish = [](VImage image) {
+        image = image / band_means(image);
+        return (image < kMinFlat).ifthenelse(kMinFlat, image);
+    };
+
     VImage flat;
     if (options.profile == Profile::None) {
         flat = combined.copy_memory();
         if (options.highpass_sigma > 0.0)
             flat = (flat / lowpass(flat, options.highpass_sigma)).copy_memory();
     } else {
+        // Both profiles read the sky images; they are sequential, so only decode them once.
+        if (options.profile == Profile::Both)
+            combined = combined.copy_memory();
         auto stripes = [&](bool rows) {
             VImage profile = (rows ? combined.shrinkh(width) : combined.shrinkv(height)).copy_memory();
             if (options.highpass_sigma > 0.0)
@@ -203,15 +211,20 @@ VImage build_flat(const std::vector<fs::path>& sky_images, const BuildOptions& o
             return rows ? profile.replicate(width, 1) : profile.replicate(1, height);
         };
         // Each profile has mean ~1, so their product is a separable row x column model.
-        if (options.profile == Profile::Both)
-            flat = (stripes(true) * stripes(false)).copy_memory();
-        else
+        if (options.profile == Profile::Both) {
+            const VImage row_flat = finish(stripes(true)).copy_memory();
+            const VImage col_flat = finish(stripes(false)).copy_memory();
+            if (parts) {
+                parts->rows = row_flat;
+                parts->cols = col_flat;
+            }
+            flat = (row_flat * col_flat).copy_memory();
+        } else {
             flat = stripes(options.profile == Profile::Rows);
+        }
     }
 
-    flat = flat / band_means(flat);
-    flat = (flat < kMinFlat).ifthenelse(kMinFlat, flat);
-    return flat;
+    return finish(flat);
 }
 
 void save_flat(const VImage& flat, const fs::path& path)

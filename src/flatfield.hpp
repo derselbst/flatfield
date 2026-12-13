@@ -38,8 +38,15 @@ std::vector<InputFile> collect_inputs(const std::vector<std::string>& args, bool
 // Opens an image for a single top-to-bottom pass.
 vips::VImage open_image(const fs::path& path);
 
+// Row-only and column-only flat fields, filled in when the profile is Both.
+struct FlatParts {
+    vips::VImage rows;
+    vips::VImage cols;
+};
+
 // Pass 1: estimates the flat field (per-band mean 1.0) from sky images.
-vips::VImage build_flat(const std::vector<fs::path>& sky_images, const BuildOptions& options);
+vips::VImage build_flat(const std::vector<fs::path>& sky_images, const BuildOptions& options,
+                        FlatParts* parts = nullptr);
 void save_flat(const vips::VImage& flat, const fs::path& path);
 // 8-bit visualisation of the flat field, mid grey meaning "no correction".
 vips::VImage preview_flat(const vips::VImage& flat);

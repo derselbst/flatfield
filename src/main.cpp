@@ -22,7 +22,10 @@ linear data, or pass the same --gamma to both steps.
 build: estimate the flat field from images of (nearly) featureless sky
   -o, --output FILE       32-bit float flat field TIFF to write (default:
                           flat_STAT_PROFILE.tif, e.g. flat_median_rows.tif);
-                          an 8-bit preview FILE_preview.png is always written
+                          an 8-bit preview FILE_preview.png is always written;
+                          with --profile both, the row-only and column-only
+                          flat fields are also written as FILE_rows.tif and
+                          FILE_cols.tif (each with its own preview)
       --stat median|mean  how to combine the sky images (default: median)
       --profile none|rows|cols|both
                           reduce the flat field to one gain per row (horizontal
@@ -166,15 +169,26 @@ int run_build(const CommandLine& cmd)
         std::cerr << "warning: only " << sky.size() << " sky image(s); a median needs several to reject scene content\n";
 
     std::cout << "Building flat field from " << sky.size() << " image(s)...\n";
-    const vips::VImage flat = build_flat(sky, cmd.build);
+    FlatParts parts;
+    const vips::VImage flat = build_flat(sky, cmd.build, &parts);
     const std::string output = cmd.output.empty() ? default_flat_name(cmd.build) : cmd.output;
-    save_flat(flat, output);
-    std::cout << "Wrote " << output << " (" << flat.width() << "x" << flat.height() << ", gain range "
-              << flat.min() << " .. " << flat.max() << ")\n";
 
-    const std::string preview = fs::path(output).replace_extension().string() + "_preview.png";
-    preview_flat(flat).write_to_file(preview.c_str());
-    std::cout << "Wrote preview " << preview << "\n";
+    auto write = [](const vips::VImage& image, const fs::path& path) {
+        save_flat(image, path);
+        std::cout << "Wrote " << path.string() << " (" << image.width() << "x" << image.height() << ", gain range "
+                  << image.min() << " .. " << image.max() << ")\n";
+
+        const fs::path preview = fs::path(path).replace_extension() += "_preview.png";
+        preview_flat(image).write_to_file(preview.string().c_str());
+        std::cout << "Wrote preview " << preview.string() << "\n";
+    };
+
+    write(flat, output);
+    if (cmd.build.profile == Profile::Both) {
+        const fs::path base = fs::path(output).replace_extension();
+        write(parts.rows, fs::path(base) += "_rows.tif");
+        write(parts.cols, fs::path(base) += "_cols.tif");
+    }
     return 0;
 }
 

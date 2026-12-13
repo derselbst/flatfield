@@ -34,7 +34,7 @@ run continues; the exit status is then 1.
 
 | Option | Meaning |
 | --- | --- |
-| `-o FILE` | 32-bit float flat field TIFF (default `flat_<stat>_<profile>.tif`, e.g. `flat_median_rows.tif`). An 8-bit preview `<FILE>_preview.png` (mid grey means "no correction") is always written next to it |
+| `-o FILE` | 32-bit float flat field TIFF (default `flat_<stat>_<profile>.tif`, e.g. `flat_median_rows.tif`). An 8-bit preview `<FILE>_preview.png` (mid grey means "no correction") is always written next to it. With `--profile both`, the row-only and column-only flat fields are also written as `<FILE>_rows.tif` and `<FILE>_cols.tif`, each with its own preview |
 | `--stat median\|mean` | how sky images are combined (default `median`, which rejects clouds and birds; use at least ~9 frames pointing at different parts of the sky) |
 | `--profile rows\|cols\|both` | reduce the flat field to one gain per row (horizontal stripes), per column (vertical stripes), or both (row gain × column gain). Much less noise, since a stripe pattern is one-dimensional |
 | `--highpass SIGMA` | remove structure larger than SIGMA pixels (vignetting, sky gradient), keeping only the fine pattern. Use this when the sky frames are not uniform, or to leave vignetting to the stitcher |
